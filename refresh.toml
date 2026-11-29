@@ -5,6 +5,8 @@ contact = "contact@avarok.net"
 docsDirs = ["docs"]
 docsDescription = "The {name} documentation: the release announcement, with the benchmarks against the {replaces.license} {replaces.name} crate and libheif in the browser, the method and the limits."
 homeCards = ["Correctness", "Supported and not supported"]
+# The live hero and the in-browser speed demo (demo/addon.mjs); needs demo/prepare.sh first.
+addon = "demo/addon.mjs"
 
 # The pure-Rust decoder heic-rs is the permissive alternative to (README "How it compares").
 [replaces]

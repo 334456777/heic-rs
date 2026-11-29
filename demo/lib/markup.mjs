@@ -1,5 +1,5 @@
 // The live hero and the speed-demo dialog as HTML and CSS, and the inline boot script. Pure.
-// `spec` comes from demo/site.mjs: { competitor (competitor.json), heicRsVersion, hero, images }.
+// `spec` comes from demo/lib/addon.mjs: { competitor (competitor.json), heicRsVersion, hero, images }.
 import { escapeHtml as esc } from '../../site/lib/markdown.mjs';
 
 const X_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '

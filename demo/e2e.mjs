@@ -1,5 +1,5 @@
 // End-to-end check of the built site's live hero and speed demo in Chromium, served with the
-// site's own headers (CSP, Trusted Types). Run after demo/site.mjs: node demo/e2e.mjs
+// site's own headers (CSP, Trusted Types). Run after node site/build.mjs: node demo/e2e.mjs
 // Usage: node demo/e2e.mjs bundled|chrome   (Playwright's own Chromium, or the installed Google
 // Chrome: GitHub's ubuntu-latest is newer than Playwright 1.59 ships browsers for, and carries Chrome).
 // Fails on: any demo download before the click, the hero loading before the load event, a CSP

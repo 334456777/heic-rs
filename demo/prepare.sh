@@ -2,7 +2,7 @@
 # Everything the site's live demo needs that is built rather than committed, into demo/.build/:
 # heic-rs for the browser (wasm/build.sh simd), the competitor's published file, verified against
 # its npm integrity hash (fetch-competitor.mjs), each demo image's probe, and the hero's poster:
-# heic-rs's own decode of the hero image, encoded as AVIF. demo/site.mjs reads all of it.
+# heic-rs's own decode of the hero image, encoded as AVIF. demo/addon.mjs reads all of it.
 # Needs: the wasm32 target, wasm-bindgen-cli 0.2.129, wasm-opt, avifenc, Node 22.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
