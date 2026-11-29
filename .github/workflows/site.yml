@@ -52,8 +52,7 @@ jobs:
       - name: Build, then check the live hero and the speed demo in Chromium under the site's CSP
         run: |
           node demo/site.mjs
-          demo/node_modules/.bin/playwright install --with-deps chromium
-          node demo/e2e.mjs
+          node demo/e2e.mjs chrome
       - name: GeoHarness (deploy)
         id: geoharness
         uses: Avarok-Cybersecurity/geoharness@86bf84fa5902d2837409bfbc1f659d4bfdbc5303 # main (Lighthouse starts from a site page, PR #14)
@@ -110,8 +109,7 @@ jobs:
       - name: Build, then check the live hero and the speed demo in Chromium under the site's CSP
         run: |
           node demo/site.mjs
-          demo/node_modules/.bin/playwright install --with-deps chromium
-          node demo/e2e.mjs
+          node demo/e2e.mjs chrome
       - name: GeoHarness (dry run, deploy false)
         id: geoharness
         uses: Avarok-Cybersecurity/geoharness@86bf84fa5902d2837409bfbc1f659d4bfdbc5303 # main (Lighthouse starts from a site page, PR #14)

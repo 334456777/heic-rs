@@ -1,5 +1,7 @@
 // End-to-end check of the built site's live hero and speed demo in Chromium, served with the
 // site's own headers (CSP, Trusted Types). Run after demo/site.mjs: node demo/e2e.mjs
+// Usage: node demo/e2e.mjs bundled|chrome   (Playwright's own Chromium, or the installed Google
+// Chrome: GitHub's ubuntu-latest is newer than Playwright 1.59 ships browsers for, and carries Chrome).
 // Fails on: any demo download before the click, the hero loading before the load event, a CSP
 // violation or console error, a dialog that is not labelled, does not trap focus or close on Esc,
 // a run that does not finish, a blank pane, or any axe violation with the dialog open.
@@ -14,8 +16,11 @@ const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 const DEMO_ONLY = /\/demo\/(modal\.mjs|lib\/runner\.mjs|worker-libheif\.mjs|libheif)/;
 
+const BROWSERS = { bundled: {}, chrome: { channel: 'chrome' } };
+const launch = BROWSERS[process.argv[2]];
+if (launch === undefined) throw new Error('usage: node demo/e2e.mjs bundled|chrome');
 const server = await serve(dist);
-const browser = await chromium.launch();
+const browser = await chromium.launch(launch);
 try {
   for (const [scheme, width] of [['dark', 1440], ['light', 390]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: scheme });
