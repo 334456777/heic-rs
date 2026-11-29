@@ -3,7 +3,7 @@
 // Needs demo/.build/ from demo/prepare.sh. This file does the I/O; lib/ decides.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendCss, imageLabel, injectHome, parseProbe, widenCsp } from './lib/inject.mjs';
 import { DEMO_CSS, bootScript, dialogHtml, liveSectionHtml } from './lib/markup.mjs';
@@ -34,6 +34,10 @@ const heicRsVersion = /^version = "(.+)"$/m.exec(readFileSync(join(root, 'Cargo.
 
 execFileSync(process.execPath, [join(root, 'site/build.mjs')], { cwd: root, stdio: 'inherit' });
 
+// The template copies all of assets/, which here includes og-image.html, the source the social
+// card is rendered from. It is not a page: served, GeoHarness audits it as one and fails it.
+rmSync(join(dist, 'assets/og-image.html'));
+
 mkdirSync(join(dist, 'demo/lib'), { recursive: true });
 for (const [to, from] of Object.entries(SERVED)) copyFileSync(join(root, from), join(dist, 'demo', to));
 for (const f of BUILT) copyFileSync(need(f), join(dist, 'demo', f));
@@ -57,8 +61,7 @@ const spec = {
 const sha256 = (text) => createHash('sha256').update(text).digest('base64');
 const styleHashes = new Set();
 const pages = (dir) => readdirSync(dir, { withFileTypes: true, recursive: true })
-  .filter((e) => e.isFile() && e.name.endsWith('.html')).map((e) => join(e.parentPath, e.name))
-  .filter((f) => !f.startsWith(join(dist, 'assets/')));
+  .filter((e) => e.isFile() && e.name.endsWith('.html')).map((e) => join(e.parentPath, e.name));
 for (const file of pages(dist)) {
   let { html, style } = appendCss(readFileSync(file, 'utf8'), DEMO_CSS);
   styleHashes.add(sha256(style));
