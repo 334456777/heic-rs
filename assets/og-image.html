@@ -3,8 +3,9 @@
        --screenshot=assets/og-image.png --window-size=1200,630 --hide-scrollbars \
        file://$PWD/assets/og-image.html
      Branding is CertifiedCopy's (https://certified.sh): the mark, ink #0F0D14, arrow #22C993,
-     IBM Plex. The twelve squares are photo-2048.heic's twelve tiles, which is where the 2.71x
-     comes from -- they decode at the same time. -->
+     IBM Plex. The twelve squares are photo-2048.heic's twelve tiles, which is where most of the 4.28x
+     comes from -- they decode at the same time. scripts/check-facts.py holds the numbers here to
+     benches/results.json. -->
 <meta charset="utf-8">
 <style>
   @font-face { font-family: Plex; src: url(fonts/plex-sans-400.woff2) format('woff2'); font-weight: 400 }
@@ -47,7 +48,7 @@
   </div>
   <h1>heic<i>-rs</i></h1>
   <p>The pure-Rust HEIC&nbsp;/ HEIF decoder. No C toolchain, no&nbsp;<b>unsafe</b>, wasm-ready — and
-     <b>4.28× faster</b> than the AGPL alternative on a real photograph.</p>
+     <b>4.28× faster</b> than the AGPL alternative on a 12-tile HEIC.</p>
   <ul>
     <li class="hot">4.28× faster</li>
     <li>#![forbid(unsafe_code)]</li>

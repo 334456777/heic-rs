@@ -96,6 +96,9 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --target wasm32-unknown-unknown --no-default-features
+      # wasm/ is the browser wrapper the site's live demo loads; its own workspace.
+      - run: cargo fmt --manifest-path wasm/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path wasm/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 
   docs:
     name: rustdoc
@@ -116,13 +119,14 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
 
   charts:
-    name: charts match benches/results.json
+    name: charts and stated numbers match their sources
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Redraw the README's charts and check the tables against the same numbers
         run: |
           python3 scripts/bench-graph.py --write --check-readme
+          python3 scripts/check-facts.py
           git add -A -- assets
           git diff --cached --exit-code -- assets \
             || { echo "::error::assets/*.svg are stale; run scripts/bench-graph.py --write"; exit 1; }

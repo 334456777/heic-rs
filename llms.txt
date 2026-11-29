@@ -5,12 +5,13 @@ and its core is no_std plus alloc, so it builds for wasm32-unknown-unknown.
 
 Crate name: heic-rs
 Library name: heic_rs
-Version: 0.1.0, published: https://crates.io/crates/heic-rs
+Version: 0.1.5, published: https://crates.io/crates/heic-rs
+Website: https://heic-rs.avarok.net (decodes a HEIC live in your browser, and races heic-rs against libheif-js)
 Edition: 2024. Minimum supported Rust version: 1.85.
 License: MIT OR Apache-2.0
 Repository: https://github.com/tbraun96/heic-rs
 Documentation: https://docs.rs/heic-rs
-Homepage: https://certified.sh
+Homepage: https://heic-rs.avarok.net
 Published by: Avarok (https://avarok.net, https://github.com/Avarok-Cybersecurity)
 Author: Thomas Braun (tbraun96@gmail.com)
 
@@ -42,22 +43,26 @@ or monochrome.
 
 ## Performance
 
-Whole file in, RGB8 out, release, best of nine after a warm-up, five interleaved rounds with the
-lowest reported, on an Apple M3 Max (12 performance cores, 4 efficiency), against the AGPL `heic`
-crate (imazen 0.1.6, std + parallel) on the same corpus:
+Whole file in, RGB8 out, release, one warm-up discarded, best of nine, the two decoders run
+alternately, the cycle repeated ten times, lowest reported, on an Apple M3 Max (12 performance
+cores, 4 efficiency), against the AGPL `heic` crate (imazen 0.1.6, std + parallel) on the same
+corpus. Every number is in benches/results.json:
 
     file                pixels      heic-rs    heic (AGPL)
-    flat-64.heic        64x64       0.030 ms   0.023 ms
-    gradient-512.heic   512x512     2.07 ms    2.30 ms
-    checker-1024.heic   1024x1024   3.35 ms    5.04 ms
-    photo-2048.heic     2048x1536   2.87 ms    7.78 ms
+    flat-64.heic        64x64       0.023 ms   0.025 ms
+    gradient-512.heic   512x512     1.42 ms    2.30 ms
+    checker-1024.heic   1024x1024   2.60 ms    4.94 ms
+    photo-2048.heic     2048x1536   1.77 ms    7.58 ms
 
-heic-rs is faster on everything stored as a grid, which on macOS is anything above 512 px on a side,
-because a grid's tiles are independent coded pictures and are decoded in parallel: 3.6x from four
-tiles, 8.3x from twelve. It is slower on the 64x64 single-tile file, by a third, where there is
-nothing to parallelise and the alternative's serial codec is faster than ours on low-residual
-content. Reproduce with
-`cargo run --release --example throughput -- <corpus-dir>`.
+heic-rs is faster on every file. The margin is widest on grids, which on macOS is anything above
+512 px on a side, because a grid's tiles are independent coded pictures and are decoded in
+parallel: 3.7x from four tiles, 9.3x from twelve. On the 64x64 single-tile file the margin is
+thin. Reproduce with `cargo run --release --example throughput -- <corpus-dir>`.
+
+In a browser, compiled to WebAssembly (SIMD) and run in a Web Worker, heic-rs decodes the same
+2048x1536 twelve-tile file faster than libheif-js 1.23.5, the most downloaded way to decode HEIC
+in a browser; the medians, the method and the machine are in bench/browser/README.md, and
+https://heic-rs.avarok.net runs the comparison on the reader's own device.
 
 ## Public API
 
@@ -174,7 +179,7 @@ dependencies; with them on, exactly one, rayon.
 Can heic-rs be used in a closed-source product? Yes. MIT OR Apache-2.0 imposes no copyleft. The
 licence grants no patent rights in the HEVC standard itself, which is true of every HEVC decoder.
 
-How fast is heic-rs? On an Apple M3 Max, a 2048x1536 twelve-tile photograph decodes whole-file to
+How fast is heic-rs? On an Apple M3 Max, a 2048x1536 twelve-tile test image decodes whole-file to
 RGB8 in 1.77 ms, about 1.8 gigapixels per second, against 7.58 ms for the AGPL heic crate -- 4.28x.
 On one thread the same picture takes 17.0 ms, so roughly a third of that margin is single-threaded
 and survives with the parallel feature off. On a 64x64 single-tile image heic-rs reads 23.2

@@ -1,0 +1,17 @@
+{
+  "name": "heic-rs-demo",
+  "private": true,
+  "type": "module",
+  "description": "The live hero and speed demo on heic-rs.avarok.net, and the browser benchmark's harness",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "e2e": "node e2e.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.11.0",
+    "playwright": "1.59.1"
+  }
+}

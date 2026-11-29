@@ -10,7 +10,7 @@
 **The pure-Rust HEIC / HEIF image decoder.**
 
 No C toolchain. No `unsafe`. `no_std`-friendly, wasm-ready, MIT OR Apache-2.0 —
-and **4.28× faster** than the AGPL alternative on a real photograph.
+and **4.28× faster** than the AGPL alternative on a 2048×1536 image of twelve tiles.
 
 [![crates.io](https://img.shields.io/crates/v/heic-rs.svg?style=flat-square&color=12B981)](https://crates.io/crates/heic-rs)
 [![docs.rs](https://img.shields.io/docsrs/heic-rs?style=flat-square)](https://docs.rs/heic-rs)
@@ -23,6 +23,7 @@ and **4.28× faster** than the AGPL alternative on a real photograph.
 [Docs](https://docs.rs/heic-rs) &nbsp;·&nbsp;
 [Benchmarks](#performance) &nbsp;·&nbsp;
 [FAQ](#questions-people-ask) &nbsp;·&nbsp;
+[Website and live demo: heic-rs.avarok.net](https://heic-rs.avarok.net) &nbsp;·&nbsp;
 [Avarok](https://avarok.net)
 
 </div>
@@ -58,7 +59,7 @@ are below; nothing here is extrapolated.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-decode-dark.svg">
-  <img src="assets/bench-decode.svg" alt="Decode time against the AGPL heic crate: flat-64 0.023 ms against 0.025 ms (1.07x faster), gradient-512 1.42 against 2.30 ms (1.62x faster), checker-1024 2.60 against 4.94 ms (1.90x faster), photo-2048 1.77 against 7.58 ms (4.28x faster)" width="100%">
+  <img src="assets/bench-decode.svg" alt="Decode time against the AGPL heic crate, whole file to RGB8: flat-64 0.023 against 0.025 ms (1.07x faster), gradient-512 1.42 against 2.30 ms (1.62x faster), checker-1024 2.60 against 4.94 ms (1.90x faster), photo-2048 1.77 against 7.58 ms (4.28x faster)" width="100%">
 </picture>
 
 A photograph is not one coded picture; it is a grid of 512×512 tiles, and the tiles are independent.
@@ -67,7 +68,7 @@ from:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-parallel-dark.svg">
-  <img src="assets/bench-parallel.svg" alt="Thread pool speed-up: one tile 1.0x, four tiles 3.6x, twelve tiles 8.3x" width="100%">
+  <img src="assets/bench-parallel.svg" alt="Thread pool speed-up: flat-64 1.0x (1 tile), gradient-512 1.0x (1 tile), checker-1024 3.7x (4 tiles), photo-2048 9.3x (12 tiles)" width="100%">
 </picture>
 
 Colour conversion used to be the slow part of this crate and is no longer. Chroma now expands one
@@ -180,6 +181,24 @@ cargo run --example probe -- photo.heic
 cargo run --example decode -- photo.heic
 cargo run --example to_png -- photo.heic out.png
 cargo run --release --example throughput -- path/to/a/directory/of/heics
+```
+
+## Migrating from heic
+
+The AGPL `heic` crate and `heic-rs` both take the file's bytes and give back pixels. The dependency
+is one line; the call is `heic_rs::decode` with a `DecodeOptions` that names the pixel layout:
+
+```diff
+  [dependencies]
+- heic = "0.1"
++ heic-rs = "0.1"
+```
+
+```rust
+use heic_rs::{decode, DecodeOptions, PixelLayout};
+
+let options = DecodeOptions::default().with_layout(PixelLayout::Rgba8);
+let image = decode(&bytes, &options)?; // image.data, image.width, image.height
 ```
 
 ## API tour
@@ -295,9 +314,8 @@ The question this crate has to answer is whether a permissively licensed decoder
 that the licence is the only thing you are choosing on. Here it is, measured rather than claimed.
 
 **Method.** Whole file in, RGB8 out — open, walk the container, decode every tile, compose, convert
-colour. Release build, one warm-up pass discarded, then the best of nine. The two decoders are run
-alternately and the whole cycle is repeated five times, with the lowest run of all reported, so that
-whatever else the machine was doing hit both equally. The same corpus of four HEICs for both,
+colour. In the words `benches/results.json` records it in: "Whole file in, RGB8 out. One warm-up discarded, best of nine, decoders run alternately, the cycle repeated ten times, lowest reported."
+Running them alternately means whatever else the machine was doing hit both equally. The same corpus of four HEICs for both,
 generated from our own synthetic PNGs with `sips`. Our column comes from `examples/throughput.rs`,
 which takes a directory of HEICs, so the harness can be pointed at either decoder and the two
 columns are the same measurement.
@@ -331,6 +349,32 @@ significant coefficient by table lookup instead of walking the scan backwards, b
 dequantisation by the extent of the coefficients that exist, gathering intra reference samples once
 per block instead of per sample, and not waking a thread pool for a picture too small to pay for it.
 The margin is thin and it is one file; it is reported here rather than rounded away.
+
+### In the browser
+
+Compiled to WebAssembly, against what web pages use to decode HEIC today: libheif compiled to wasm,
+as the npm package [`libheif-js`](https://www.npmjs.com/package/libheif-js), the most downloaded
+way to do it. Chromium, each decoder in its own Web Worker, the same file, one at a time in random
+order, nine runs each. Every row comes from [`bench/browser/results.jsonl`](bench/browser/results.jsonl),
+printed by `node bench/browser/summary.mjs`; the method and the machine are in
+[`bench/browser/README.md`](bench/browser/README.md).
+
+| heic-rs build | Image | Package | Version | Weekly downloads | Cold (median) | Warm decode (median) | Payload (gzip) | Output | PSNR vs libheif-js |
+|---|---|---|---|---|---|---|---|---|---|
+| baseline | checker-1024.heic | libheif-js | 1.23.5 | 5,360,107 | 49.4 ms | 5.1 ms (n=9) | 1997 KB (697 KB) | 1024×1024 | identical |
+| baseline | checker-1024.heic | heic-rs | 0.1.5 | — | 22.9 ms | 6.3 ms (n=9) | 232 KB (91 KB) | 1024×1024 | (reference) |
+| baseline | photo-2048.heic | libheif-js | 1.23.5 | 5,360,107 | 87.7 ms | 35.5 ms (n=9) | 1997 KB (697 KB) | 2048×1536 | 51.8 dB |
+| baseline | photo-2048.heic | heic-rs | 0.1.5 | — | 62.3 ms | 36.0 ms (n=9) | 232 KB (91 KB) | 2048×1536 | (reference) |
+| simd | checker-1024.heic | libheif-js | 1.23.5 | 5,360,107 | 48.1 ms | 4.8 ms (n=9) | 1997 KB (697 KB) | 1024×1024 | identical |
+| simd | checker-1024.heic | heic-rs | 0.1.5 | — | 18.5 ms | 4.4 ms (n=9) | 278 KB (96 KB) | 1024×1024 | (reference) |
+| simd | photo-2048.heic | libheif-js | 1.23.5 | 5,360,107 | 88.1 ms | 34.7 ms (n=9) | 1997 KB (697 KB) | 2048×1536 | 51.8 dB |
+| simd | photo-2048.heic | heic-rs | 0.1.5 | — | 43.0 ms | 24.2 ms (n=9) | 278 KB (96 KB) | 2048×1536 | (reference) |
+
+Cold is a fresh worker: download, compile, start-up and the first decode. Warm is a decode in a
+worker that has decoded before. The site serves the `simd` build, which is faster than libheif-js on
+both images, warm and cold, from a seventh of the download. The `baseline` build, without wasm SIMD,
+is slower warm on both, and is listed so the difference is on the record. On the 1 MP image the margin
+is about 8%; [heic-rs.avarok.net](https://heic-rs.avarok.net) runs the same race on your device.
 
 ### What parallelism bought
 
@@ -480,7 +524,7 @@ on RGB and on BT.601 luma, because luma is the half that no upsampling choice ca
 | `flat-64.heic` | 64x64 solid grey | 49.8 dB RGB / 59.0 dB luma | >= 45 / >= 55 dB |
 | `rgb-strips-96.heic` | saturated bars | 49.1 dB RGB / 57.6 dB luma | >= 45 / >= 55 dB |
 | `gradient-512.heic` | single tile, smooth | 47.8 dB RGB / 60.0 dB luma | >= 45 / >= 55 dB |
-| `photo-2048.heic` | 4x3 grid, photographic | 48.2 dB RGB / 59.9 dB luma | >= 45 / >= 55 dB |
+| `photo-2048.heic` | 4x3 grid, smooth synthetic | 48.2 dB RGB / 59.9 dB luma | >= 45 / >= 55 dB |
 | `rotated-90.heic` | the same, with an `irot` | 48.2 dB RGB / 60.0 dB luma | >= 45 / >= 55 dB |
 | `with-exif.heic` | the same, with an EXIF item | 48.2 dB RGB / 59.9 dB luma | >= 45 / >= 55 dB |
 
@@ -532,7 +576,9 @@ else is a binding to the C library `libheif`.
 **Can I decode HEIC in WebAssembly?** Yes. The core is `no_std` + `alloc`, and
 `cargo check --target wasm32-unknown-unknown --no-default-features` runs in CI on every push.
 Turn default features off in the browser: there are no threads there and rayon must not be
-compiled in.
+compiled in. `wasm/` is the wrapper the website uses, and
+[heic-rs.avarok.net](https://heic-rs.avarok.net) decodes a HEIC with it in your browser and races it
+against libheif-js on your own device.
 
 **Does it need libheif, libde265, or a C compiler?** No. `cargo build` is the whole story. With
 default features off the crate has zero dependencies; with them on it has exactly one, `rayon`.
@@ -542,11 +588,11 @@ with no copyleft obligation flowing into your binary. That is the reason this cr
 Note that the licence grants no patent rights in the HEVC standard itself — that question is about
 the codec, not about this code, and it is the same question for every HEVC decoder.
 
-**How fast is it?** On an Apple M3 Max, a 2048×1536 photograph decodes whole-file to RGB8 in
-**2.87 ms** — 1.1 gigapixels a second — against 7.78 ms for the AGPL crate. On a single small
-low-residual image it is about a third *slower* than that crate; both numbers are in
-[the table](#against-the-agpl-alternative), and closing the gap is the first
-[roadmap](#roadmap) item.
+**How fast is it?** On an Apple M3 Max, a 2048×1536 HEIC of twelve tiles decodes whole-file to RGB8
+in **1.77 ms** — 1777 megapixels a second — against 7.58 ms for the AGPL crate, 4.28x. On the
+smallest file, a single 64x64 tile, it is 0.023 against 0.025 ms, 1.07x: the margin is thin there,
+and both numbers are in [the table](#against-the-agpl-alternative). In a browser, compiled to
+WebAssembly, see [in the browser](#in-the-browser).
 
 **Does it decode iPhone photos?** Yes, and this is not a given. Above 512 px on a side, HEIC
 photographs are stored as a `grid` derivation of 512×512 tiles — 4032×3024, the common iPhone shape,
@@ -582,7 +628,7 @@ Picture profiles.
   </picture>
 </a>
 
-**[CertifiedCopy](https://certified.sh)** makes a court-ready copy of a phone — messages, photos,
+[**CertifiedCopy**](https://certified.sh) makes a court-ready copy of a phone — messages, photos,
 call history — on your own machine, with nothing uploaded anywhere, and certifies that the copy
 matches what the phone said. It has to show an iPhone's photographs in a browser, and browsers other
 than Safari do not decode HEIC. That is the problem this crate exists to solve.

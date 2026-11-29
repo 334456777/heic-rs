@@ -6,7 +6,7 @@ rust-version = "1.85"
 license = "MIT OR Apache-2.0"
 description = "Pure-Rust HEIC/HEIF image decoder: no C, no unsafe, no_std-friendly, wasm-ready"
 repository = "https://github.com/tbraun96/heic-rs"
-homepage = "https://github.com/tbraun96/heic-rs"
+homepage = "https://heic-rs.avarok.net"
 documentation = "https://docs.rs/heic-rs"
 readme = "README.md"
 keywords = ["heic", "heif", "image", "decoder", "hevc"]
@@ -23,6 +23,13 @@ exclude = [
     "assets/fonts/*",
     "assets/og-image.png",
     "assets/og-image.html",
+    # The website, its live demo and the browser benchmark: no part of the library.
+    "site/*",
+    "demo/*",
+    "bench/*",
+    "docs/*",
+    "refresh.toml",
+    "geoharness.toml",
 ]
 
 [lib]
