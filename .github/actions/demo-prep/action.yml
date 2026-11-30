@@ -1,0 +1,24 @@
+name: Prepare the live demo
+description: >-
+  Installs what demo/prepare.sh needs (Rust with the wasm32 target, wasm-bindgen-cli 0.2.129,
+  binaryen's wasm-opt, libavif's avifenc), builds heic-rs for the browser, fetches the competitor's
+  published file (integrity-checked) and renders the hero poster into demo/.build/. Both site jobs
+  run it before GeoHarness builds the site with site/build.mjs, which adds the demo through demo/addon.mjs.
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+      with:
+        toolchain: stable
+        targets: wasm32-unknown-unknown
+    - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      with:
+        tool: wasm-bindgen@0.2.129
+    - name: Install wasm-opt and avifenc
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q binaryen libavif-bin
+    - name: Build the demo's inputs
+      shell: bash
+      env:
+        CARGO_BUILD_JOBS: "4"
+      run: demo/prepare.sh

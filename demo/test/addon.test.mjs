@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validateAddon } from '../../site/lib/addon.mjs';
+import { headersFile } from '../../site/lib/headers.mjs';
+import { demoAddon, demoFiles } from '../lib/addon.mjs';
+
+const competitor = JSON.parse(readFileSync(new URL('../competitor.json', import.meta.url), 'utf8'));
+const probes = { 'photo-2048': { width: 2048, height: 1536, tiles: 12 }, 'checker-1024': { width: 1024, height: 1024, tiles: 4 } };
+const result = demoAddon({ competitor, heicRsVersion: '9.9.9', probes });
+
+test('the result meets the site template\'s add-on contract', () => {
+  assert.equal(validateAddon(result, 'demo/addon.mjs'), result);
+});
+
+test('the CSP widens by self scripts, wasm and workers, and by nothing unsafe', () => {
+  assert.deepEqual(result.csp, { selfScripts: true, wasm: true, workers: true });
+  const csp = /Content-Security-Policy: (.*)/.exec(headersFile({ styleHash: 'S', scriptHashes: ['T', 'B'], csp: result.csp, cached: [] }))[1];
+  assert.match(csp, /script-src 'self' 'sha256-T' 'sha256-B' 'wasm-unsafe-eval'/);
+  assert.match(csp, /worker-src 'self'/);
+  assert.doesNotMatch(csp, /'unsafe-inline'|'unsafe-eval'/);
+});
+
+test('everything is served under /demo/: committed modules and images, and the built files', () => {
+  const files = demoFiles(competitor);
+  assert.ok(Object.keys(files).every((to) => to.startsWith('demo/')));
+  assert.equal(files['demo/modal.mjs'], 'demo/modal.mjs');
+  assert.equal(files['demo/photo-2048.heic'], 'tests/fixtures/photo-2048.heic');
+  assert.equal(files[`demo/${competitor.servedAs}`], `demo/.build/${competitor.servedAs}`);
+  assert.equal(files['demo/heic_rs_wasm_bg.wasm'], 'demo/.build/heic_rs_wasm_bg.wasm');
+});
+
+test('the boot script loads the dialog\'s code only on the click', () => {
+  assert.match(result.script, /addEventListener\('click',\(\)=>import\('\/demo\/modal\.mjs'\)/);
+  assert.doesNotMatch(result.home.afterStats + result.home.endOfMain, /<script|src="\/demo\/[^"]+\.(mjs|wasm)"/);
+});
