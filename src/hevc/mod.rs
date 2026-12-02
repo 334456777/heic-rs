@@ -49,6 +49,8 @@ pub mod bench_api;
 
 #[cfg(test)]
 mod golden;
+#[cfg(test)]
+mod ranges;
 
 pub use frame::{ChromaFormat, Frame, Info};
 

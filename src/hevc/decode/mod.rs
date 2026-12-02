@@ -54,6 +54,7 @@ pub fn decode(sets: &ParameterSets, slices: &[&[u8]]) -> Result<Frame> {
     };
     let pps = sets.pps(probe_pps)?;
     let sps = sets.sps(pps.sps_id)?;
+    pps.check_against(sps)?;
     if sps.implicit_rdpcm {
         return Err(Error::Unsupported("implicit_rdpcm_enabled_flag"));
     }

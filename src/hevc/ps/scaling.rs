@@ -78,7 +78,7 @@ pub fn parse(r: &mut BitReader<'_>, d: &mut ScalingListData) -> Result<()> {
             } else {
                 let mut next = 8i32;
                 if size_id > 1 {
-                    let dc = r.se()? + 8;
+                    let dc = r.se()?.saturating_add(8);
                     if !(1..=255).contains(&dc) {
                         return Err(Error::InvalidData("scaling_list_dc_coef out of range"));
                     }
@@ -87,6 +87,9 @@ pub fn parse(r: &mut BitReader<'_>, d: &mut ScalingListData) -> Result<()> {
                 }
                 for i in 0..coef_num {
                     let delta = r.se()?;
+                    if !(-128..=127).contains(&delta) {
+                        return Err(Error::InvalidData("scaling_list_delta_coef out of range"));
+                    }
                     next = (next + delta + 256).rem_euclid(256);
                     d.lists[size_id][matrix_id][i] = next as u8;
                 }

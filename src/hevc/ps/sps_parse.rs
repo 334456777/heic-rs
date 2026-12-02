@@ -49,12 +49,9 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
             return Err(too_large);
         }
     }
-    let bit_depth_y = (r.ue()? + 8) as u8;
-    let bit_depth_c = (r.ue()? + 8) as u8;
-    if !(8..=16).contains(&bit_depth_y) || !(8..=16).contains(&bit_depth_c) {
-        return Err(Error::InvalidData("bit depth out of range"));
-    }
-    let log2_max_poc_lsb = r.ue()? + 4;
+    let bit_depth_y = bit_depth(r)?;
+    let bit_depth_c = bit_depth(r)?;
+    let log2_max_poc_lsb = r.ue()?.saturating_add(4);
     if log2_max_poc_lsb > 16 {
         return Err(Error::InvalidData("log2_max_pic_order_cnt_lsb too large"));
     }
@@ -172,6 +169,15 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
         parse_extensions(r, &mut sps)?;
     }
     Ok(sps)
+}
+
+/// Reads `bit_depth_luma_minus8` or `bit_depth_chroma_minus8`, and returns the bit depth.
+fn bit_depth(r: &mut BitReader<'_>) -> Result<u8> {
+    // Checked as it is read: adding 8 can overflow, and narrowing can make a valid depth of it.
+    match r.ue()? {
+        minus8 @ 0..=8 => Ok(minus8 as u8 + 8),
+        _ => Err(Error::InvalidData("bit depth out of range")),
+    }
 }
 
 /// Parses the SPS extension flags and `sps_range_extension()`.

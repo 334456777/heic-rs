@@ -1,6 +1,6 @@
 //! Picture parameter set (clause 7.3.2.3).
 
-use super::scaling;
+use super::{Sps, scaling};
 use crate::hevc::bits::BitReader;
 use crate::hevc::error::{Error, Result};
 use alloc::vec::Vec;
@@ -86,6 +86,32 @@ pub struct Pps {
     pub sao_offset_scale_chroma: u32,
 }
 
+impl Pps {
+    /// Refuses the values whose range depends on `sps`, the SPS this PPS refers to, when outside it.
+    ///
+    /// [`parse`] cannot: a PPS may come before its SPS.
+    pub fn check_against(&self, sps: &Sps) -> Result<()> {
+        // At most Max(0, BitDepth - 10). Unchecked, the shift overflowed, or left an SAO offset of
+        // i16::MIN, whose negation did.
+        if self.sao_offset_scale_luma > u32::from(sps.bit_depth_y.saturating_sub(10))
+            || self.sao_offset_scale_chroma > u32::from(sps.bit_depth_c.saturating_sub(10))
+        {
+            return Err(Error::InvalidData("log2_sao_offset_scale out of range"));
+        }
+        Ok(())
+    }
+}
+
+/// Reads a chroma QP offset of a PPS or a slice segment header, which lies in -12..=12. Unchecked,
+/// adding the offsets up overflowed.
+pub fn chroma_qp_offset(r: &mut BitReader<'_>) -> Result<i32> {
+    let offset = r.se()?;
+    if !(-12..=12).contains(&offset) {
+        return Err(Error::InvalidData("chroma QP offset out of range"));
+    }
+    Ok(offset)
+}
+
 /// Parses `pic_parameter_set_rbsp()`.
 pub fn parse(data: &[u8]) -> Result<Pps> {
     let r = &mut BitReader::new(data);
@@ -119,8 +145,8 @@ pub fn parse(data: &[u8]) -> Result<Pps> {
     if p.cu_qp_delta_enabled {
         p.diff_cu_qp_delta_depth = r.ue()?;
     }
-    p.cb_qp_offset = r.se()?;
-    p.cr_qp_offset = r.se()?;
+    p.cb_qp_offset = chroma_qp_offset(r)?;
+    p.cr_qp_offset = chroma_qp_offset(r)?;
     p.slice_chroma_qp_offsets_present = r.u1()? != 0;
     r.skip(2)?; // weighted_pred_flag, weighted_bipred_flag
     p.transquant_bypass = r.u1()? != 0;
@@ -189,8 +215,8 @@ fn parse_extensions(r: &mut BitReader<'_>, p: &mut Pps) -> Result<()> {
                 return Err(Error::InvalidData("chroma_qp_offset_list_len_minus1 > 5"));
             }
             for _ in 0..len {
-                p.cb_qp_offset_list.push(r.se()?);
-                p.cr_qp_offset_list.push(r.se()?);
+                p.cb_qp_offset_list.push(chroma_qp_offset(r)?);
+                p.cr_qp_offset_list.push(chroma_qp_offset(r)?);
             }
         }
         p.sao_offset_scale_luma = r.ue()?;

@@ -3,6 +3,7 @@
 use crate::hevc::bits::BitReader;
 use crate::hevc::error::{Error, Result};
 use crate::hevc::nal::{NalHeader, unit_type};
+use crate::hevc::ps::pps::chroma_qp_offset;
 use crate::hevc::ps::{Pps, Sps, rps};
 use alloc::vec::Vec;
 
@@ -176,8 +177,8 @@ fn parse_independent(
         .filter(|qp| (-qp_bd_offset..=51).contains(qp))
         .ok_or(Error::InvalidData("slice QP out of range"))?;
     if pps.slice_chroma_qp_offsets_present {
-        h.cb_qp_offset = r.se()?;
-        h.cr_qp_offset = r.se()?;
+        h.cb_qp_offset = chroma_qp_offset(r)?;
+        h.cr_qp_offset = chroma_qp_offset(r)?;
     }
     if pps.chroma_qp_offset_list_enabled {
         h.cu_chroma_qp_offset_enabled = r.u1()? != 0;

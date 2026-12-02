@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 4:4:4 intra pictures with 4x4 transform blocks decode. Those blocks code their own `cbf_cb` and
   `cbf_cr` (7.3.8.8: `log2TrafoSize > 2 || ChromaArrayType == 3`); they were taken from the parent
   block instead, which desynchronised the slice data.
+- Values outside their ranges that overflowed (a panic with overflow checks on) are refused: the SAO
+  offset scales, which shifted offsets out of `i16`, the chroma QP offsets of the PPS and the slice
+  header, the SPS's bit depths and POC length, and the scaling list coefficients. A bit depth 256
+  above a valid one, taken for that one, is refused too.
 
 ## [0.1.4] - 2026-10-11
 
