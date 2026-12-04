@@ -14,7 +14,11 @@ mod matrix;
 pub(crate) use matrix::{DCT_MATRIX, DST_MATRIX};
 use matrix::{M4, M8, M16, M32, MDST};
 
-use super::extent::extent;
+#[cfg(any(test, feature = "bench"))]
+#[path = "dct_in_place.rs"]
+mod in_place;
+#[cfg(any(test, feature = "bench"))]
+pub use in_place::inverse_transform;
 
 /// Lower bound `coeffMin` on an intermediate transform coefficient (16 bit).
 const COEFF_MIN: i32 = -32768;
@@ -153,35 +157,20 @@ fn two_stage<const N: usize, const BOUNDED: bool>(
     }
 }
 
-/// Applies the two-dimensional inverse transform in place (clause 8.6.4.2)
-/// followed by the final `bdShift` of clause 8.6.2.
+/// Applies the two-dimensional inverse transform (clause 8.6.4.2) followed by
+/// the final `bdShift` of clause 8.6.2, from `src` into `dst`, so that the
+/// decoder's coefficient buffer keeps its zeros.
 ///
-/// `block` holds the scaled transform coefficients d[x][y] at
-/// `block[y * n + x]` and receives the residual samples r[x][y].
+/// `src` holds the scaled transform coefficients d[x][y] at `src[y * n + x]`
+/// and `dst` receives the residual samples r[x][y]. `bounds` is `(rows, cols)`,
+/// a top-left rectangle of `src` outside which every coefficient is zero.
 /// `tr_type` is 0 for DCT-II and 1 for the 4x4 DST-VII. A coefficient outside
 /// `coeffMin..=coeffMax`, which the scaling of clause 8.6.3 never gives, is
 /// clipped to it first.
 ///
-/// `block` is left untouched when `n` is not 4, 8, 16 or 32, when `tr_type` is
-/// 1 and `n` is not 4, when `bit_depth` is outside 8..=16, or when `block` is
-/// shorter than `n * n`.
-pub fn inverse_transform(block: &mut [i32], n: usize, tr_type: u8, bit_depth: u8) {
-    if n > 32 || block.len() < n * n {
-        return;
-    }
-    let mut src = [0i32; 1024];
-    src[..n * n].copy_from_slice(&block[..n * n]);
-    let bounds = extent(&src, n);
-    inverse_transform_into(&src, block, n, tr_type, bit_depth, bounds);
-}
-
-/// [`inverse_transform`] of the coefficients in `src` into `dst`, which the
-/// decoder uses so that its coefficient buffer keeps its zeros.
-///
-/// `bounds` is `(rows, cols)`, a top-left rectangle of `src` outside which
-/// every coefficient is zero. Where [`inverse_transform`] would leave the
-/// block untouched, the first `n * n` entries of `src` are copied to `dst`
-/// as they are; nothing is written when either is shorter than that.
+/// Nothing is written when either slice is shorter than `n * n`. When `n` is
+/// not 4, 8, 16 or 32, `tr_type` is 1 and `n` is not 4, or `bit_depth` is
+/// outside 8..=16, the first `n * n` entries of `src` are copied as they are.
 pub fn inverse_transform_into(
     src: &[i32],
     dst: &mut [i32],

@@ -8,6 +8,10 @@ use crate::hevc::picture::{Picture, edge, flags};
 
 #[path = "deblock_chroma.rs"]
 mod chroma;
+#[path = "deblock_seg.rs"]
+mod seg;
+
+pub(super) use seg::Seg;
 
 /// `beta'` of Table 8-12, indexed by `Q` in `0..=51`.
 const BETA_TABLE: [i32; 52] = [
@@ -28,45 +32,6 @@ const BS: i32 = 2;
 #[inline]
 pub(super) fn clip3(lo: i32, hi: i32, v: i32) -> i32 {
     v.max(lo).min(hi)
-}
-
-/// Where the samples of one four-line segment sit in a plane.
-///
-/// Sample `j` of line `i` is at `first + i * line + j * along`, where `j`
-/// counts from the outermost tap on the P side. Reading an edge of either
-/// direction is then the same arithmetic with different steps, so the
-/// direction never has to be re-examined per sample.
-pub(super) struct Seg {
-    first: usize,
-    along: usize,
-    line: usize,
-}
-
-impl Seg {
-    /// The segment of the edge at `e`, starting at `s`, whose filter reads
-    /// `taps` samples on each side of the edge.
-    #[inline]
-    pub(super) fn new(stride: usize, ver: bool, e: usize, s: usize, taps: usize) -> Seg {
-        if ver {
-            Seg {
-                first: s * stride + e - taps,
-                along: 1,
-                line: stride,
-            }
-        } else {
-            Seg {
-                first: (e - taps) * stride + s,
-                along: stride,
-                line: 1,
-            }
-        }
-    }
-
-    /// Plane index of sample `j` of line `i`.
-    #[inline]
-    pub(super) fn at(&self, i: usize, j: usize) -> usize {
-        self.first + i * self.line + j * self.along
-    }
 }
 
 /// True when loop filtering must leave the samples of this coding unit alone.
@@ -274,3 +239,11 @@ pub fn deblock(pic: &mut Picture, info: &FilterInfo) {
 #[cfg(test)]
 #[path = "deblock_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "deblock_lines_tests.rs"]
+mod lines_tests;
+
+#[cfg(test)]
+#[path = "deblock_strip_tests.rs"]
+mod strip_tests;
